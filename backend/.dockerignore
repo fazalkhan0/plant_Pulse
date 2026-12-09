@@ -1,0 +1,10 @@
+.env
+.venv
+__pycache__/
+*.pyc
+node_modules/
+scratch/
+.git/
+*.log
+hs_err_pid*.log
+replay_pid*.log

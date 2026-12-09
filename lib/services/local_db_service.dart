@@ -1,0 +1,118 @@
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
+import '../utils/scan_classification.dart';
+
+class LocalDbService {
+  static final LocalDbService _instance = LocalDbService._internal();
+  factory LocalDbService() => _instance;
+  LocalDbService._internal();
+
+  Database? _database;
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+    _database = await _initDb();
+    return _database!;
+  }
+
+  Future<Database> _initDb() async {
+    final String path = join(await getDatabasesPath(), 'plant_pulse.db');
+    return await openDatabase(
+      path,
+      version: 2,
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE scans(
+            id TEXT PRIMARY KEY,
+            disease_name TEXT,
+            confidence REAL,
+            causal_factor TEXT,
+            image_path TEXT,
+            image_url TEXT,
+            is_synced INTEGER DEFAULT 0,
+            lat REAL,
+            lng REAL,
+            created_at TEXT
+          )
+        ''');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('ALTER TABLE scans ADD COLUMN lat REAL');
+          await db.execute('ALTER TABLE scans ADD COLUMN lng REAL');
+        }
+      },
+    );
+  }
+
+  Future<void> insertScan(Map<String, dynamic> scan) async {
+    final db = await database;
+    await db.insert(
+      'scans',
+      scan,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getUnsyncedScans() async {
+    final db = await database;
+    return await db.query('scans', where: 'is_synced = ?', whereArgs: [0]);
+  }
+
+  Future<void> markAsSynced(String id, String imageUrl) async {
+    final db = await database;
+    await db.update(
+      'scans',
+      {'is_synced': 1, 'image_url': imageUrl},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getAllScans() async {
+    final db = await database;
+    return await db.query('scans', orderBy: 'created_at DESC');
+  }
+
+  Future<Map<String, dynamic>> getWeeklyStats() async {
+    final db = await database;
+    final now = DateTime.now();
+    final weekAgo = now.subtract(const Duration(days: 7)).toIso8601String();
+
+    final scans = await db.query(
+      'scans',
+      columns: ['disease_name'],
+      where: 'created_at >= ?',
+      whereArgs: [weekAgo],
+    );
+
+    final diseaseCounts = <String, int>{};
+    for (final scan in scans) {
+      final diseaseName = scan['disease_name'] as String? ?? 'Unknown';
+      if (ScanClassification.categoryFor(diseaseName) ==
+          ScanHealthCategory.diseased) {
+        diseaseCounts[diseaseName] = (diseaseCounts[diseaseName] ?? 0) + 1;
+      }
+    }
+
+    final sortedDiseases = diseaseCounts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    return {
+      'count': scans.length,
+      'most_common': sortedDiseases.isNotEmpty
+          ? sortedDiseases.first.key
+          : 'No disease',
+    };
+  }
+
+  Future<void> deleteScan(String id) async {
+    final db = await database;
+    await db.delete('scans', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> deleteAllScans() async {
+    final db = await database;
+    await db.delete('scans');
+  }
+}

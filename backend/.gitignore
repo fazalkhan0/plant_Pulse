@@ -1,0 +1,25 @@
+# Python virtual environment
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environment variables (secrets)
+.env
+
+# Node (not needed for FastAPI)
+node_modules/
+package.json
+package-lock.json
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Keep duplicate model archives local unless explicitly needed.
+AI_Model/plant_identification_model_Convnext_tiny.pth.zip

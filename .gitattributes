@@ -1,0 +1,4 @@
+*.h5 filter=lfs diff=lfs merge=lfs -text
+ppt+documentation/Dataset[[:space:]]and[[:space:]]trained[[:space:]]model[[:space:]]of[[:space:]]rice[[:space:]]disease[[:space:]]detection/Rice[[:space:]]Leafs[[:space:]]Disease[[:space:]]Dataset.zip filter=lfs diff=lfs merge=lfs -text
+backend/AI_Model/*.pth filter=lfs diff=lfs merge=lfs -text
+backend/AI_Model/*.tflite filter=lfs diff=lfs merge=lfs -text
